@@ -4,11 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Document;
 use App\Models\Project;
+use App\Services\CloudinaryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 class DocumentController extends Controller
 {
@@ -85,7 +86,7 @@ class DocumentController extends Controller
         }
 
         $uploadedFile = $request->file('file');
-        $storedPath = $uploadedFile->store('documents', 'public');
+        $storedPath = app(CloudinaryService::class)->uploadFile($uploadedFile, 'documents/' . $project->id, 'public');
 
         $document = Document::create([
             'project_id' => $project->id,
@@ -128,7 +129,7 @@ class DocumentController extends Controller
         return view('documents.show', compact('document'));
     }
 
-    public function download(Document $document): StreamedResponse
+    public function download(Document $document): Response
     {
         $user = auth()->user();
         $role = $user?->role?->slug;
@@ -143,11 +144,11 @@ class DocumentController extends Controller
             abort(403);
         }
 
-        abort_unless(Storage::disk('public')->exists($document->file_path), 404);
-
-        return Storage::disk('public')->download(
+        return app(CloudinaryService::class)->serveResponse(
             $document->file_path,
-            $document->file_name
+            'public',
+            $document->file_name,
+            false
         );
     }
 
@@ -162,9 +163,7 @@ class DocumentController extends Controller
             abort(403);
         }
 
-        if (Storage::disk('public')->exists($document->file_path)) {
-            Storage::disk('public')->delete($document->file_path);
-        }
+        app(CloudinaryService::class)->delete($document->file_path, 'public');
 
         $document->delete();
 

@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Survey;
 use App\Models\SurveyPhoto;
 use App\Models\User;
+use App\Services\CloudinaryService;
 use App\Services\SurveyActivityLogger as Activity;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
@@ -482,9 +483,10 @@ class SurveyController extends Controller
 
             $survey->update(collect($validated)->only($fields)->all());
 
+            $cloudinary = app(CloudinaryService::class);
             $uploaded = 0;
             foreach ($request->file('photos', []) as $file) {
-                $path = $file->store('survey-photos/' . $survey->id, self::DISK);
+                $path = $cloudinary->uploadFile($file, 'survey-photos/' . $survey->id, self::DISK);
                 $survey->photos()->create([
                     'uploaded_by' => auth()->id(),
                     'file_path' => $path,
@@ -518,7 +520,7 @@ class SurveyController extends Controller
             return back()->with('error', 'Foto tidak dapat dihapus karena hasil survei sudah terkunci.');
         }
 
-        Storage::disk(self::DISK)->delete($photo->file_path);
+        app(CloudinaryService::class)->delete($photo->file_path, self::DISK);
         $name = $photo->file_name;
         $photo->delete();
 
@@ -560,13 +562,12 @@ class SurveyController extends Controller
             return back()->withErrors(['signature' => 'Format tanda tangan tidak valid atau area tanda tangan masih kosong.'])->withInput();
         }
 
-        $path = 'survey-signatures/survey-' . $survey->id . '-' . now()->format('YmdHis') . '-' . Str::random(6) . '.png';
+        $filename = 'survey-' . $survey->id . '-' . now()->format('YmdHis') . '-' . Str::random(6) . '.png';
+        $storedPath = app(CloudinaryService::class)->uploadBinary($binary, $filename, 'survey-signatures', 'image/png', self::DISK);
 
-        DB::transaction(function () use ($survey, $validated, $binary, $path) {
-            Storage::disk(self::DISK)->put($path, $binary);
-
+        DB::transaction(function () use ($survey, $validated, $storedPath) {
             $survey->update([
-                'signature_path' => $path,
+                'signature_path' => $storedPath,
                 'signer_name' => $validated['signer_name'],
                 'signer_identity' => $validated['signer_identity'] ?? null,
                 'signer_agreed' => true,
@@ -579,7 +580,7 @@ class SurveyController extends Controller
                 "Pelanggan {$validated['signer_name']} membubuhkan tanda tangan digital sebagai persetujuan hasil survei (dicatat melalui perangkat petugas).",
                 $survey->status,
                 $survey->status,
-                ['signature_path' => [null, $path]]
+                ['signature_path' => [null, $storedPath]]
             );
         });
 
@@ -601,7 +602,7 @@ class SurveyController extends Controller
                 return 'Form Hasil Survei belum lengkap.';
             }
 
-            if (! $survey->isSigned() || ! Storage::disk(self::DISK)->exists($survey->signature_path)) {
+            if (! $survey->isSigned() || ! app(CloudinaryService::class)->exists($survey->signature_path, self::DISK)) {
                 return 'Survei belum dapat diselesaikan karena tanda tangan pelanggan belum diberikan.';
             }
 
@@ -688,9 +689,8 @@ class SurveyController extends Controller
     public function signature(Survey $survey): Response
     {
         $this->authorizeView($survey);
-        abort_unless($survey->signature_path && Storage::disk(self::DISK)->exists($survey->signature_path), 404);
 
-        return Storage::disk(self::DISK)->response($survey->signature_path, null, [
+        return app(CloudinaryService::class)->serveResponse($survey->signature_path, self::DISK, null, true, [
             'Content-Type' => 'image/png',
             'Cache-Control' => 'private, no-store',
         ]);
@@ -699,9 +699,11 @@ class SurveyController extends Controller
     public function photo(Survey $survey, SurveyPhoto $photo): Response
     {
         $this->authorizeView($survey);
-        abort_unless($photo->survey_id === $survey->id && Storage::disk(self::DISK)->exists($photo->file_path), 404);
+        abort_unless($photo->survey_id === $survey->id, 404);
 
-        return Storage::disk(self::DISK)->response($photo->file_path, null, ['Cache-Control' => 'private, max-age=600']);
+        return app(CloudinaryService::class)->serveResponse($photo->file_path, self::DISK, null, true, [
+            'Cache-Control' => 'private, max-age=600',
+        ]);
     }
 
     /** Dokumen pengajuan + keputusan Direktur. */
@@ -767,19 +769,22 @@ class SurveyController extends Controller
             }
         }
 
-        $signature = $hasGd && $survey->signature_path && Storage::disk(self::DISK)->exists($survey->signature_path)
-            ? 'data:image/png;base64,' . base64_encode(Storage::disk(self::DISK)->get($survey->signature_path))
+        $cloudinary = app(CloudinaryService::class);
+        $sigBytes = $hasGd ? $cloudinary->getBytes($survey->signature_path, self::DISK) : null;
+        $signature = $sigBytes !== null
+            ? 'data:image/png;base64,' . base64_encode($sigBytes)
             : null;
 
         $photos = $hasGd
-            ? $survey->photos->take(6)->map(function ($photo) {
-                if (! Storage::disk(self::DISK)->exists($photo->file_path)) {
+            ? $survey->photos->take(6)->map(function ($photo) use ($cloudinary) {
+                $bytes = $cloudinary->getBytes($photo->file_path, self::DISK);
+                if ($bytes === null) {
                     return null;
                 }
-                $mime = Storage::disk(self::DISK)->mimeType($photo->file_path) ?: 'image/jpeg';
+                $mime = $cloudinary->getMimeType($photo->file_path, self::DISK, 'image/jpeg');
 
                 return [
-                    'src' => 'data:' . $mime . ';base64,' . base64_encode(Storage::disk(self::DISK)->get($photo->file_path)),
+                    'src' => 'data:' . $mime . ';base64,' . base64_encode($bytes),
                     'caption' => $photo->caption ?: $photo->file_name,
                 ];
             })->filter()->values()
@@ -804,7 +809,10 @@ class SurveyController extends Controller
         }
 
         $survey->delete();
-        Storage::disk(self::DISK)->delete($files);
+        $cloudinary = app(CloudinaryService::class);
+        foreach ($files as $file) {
+            $cloudinary->delete($file, self::DISK);
+        }
 
         return redirect()
             ->route('surveys.index')
@@ -967,7 +975,10 @@ class SurveyController extends Controller
 
     private function pdf(Request $request, string $view, array $data, string $filename, string $orientation = 'portrait'): Response
     {
-        $pdf = Pdf::loadView($view, $data)->setPaper('a4', $orientation);
+        $pdf = Pdf::setOption([
+            'tempDir' => sys_get_temp_dir(),
+            'fontCache' => sys_get_temp_dir(),
+        ])->loadView($view, $data)->setPaper('a4', $orientation);
         $filename = Str::slug(str_replace('/', '-', $filename)) . '.pdf';
 
         return $request->boolean('print') ? $pdf->stream($filename) : $pdf->download($filename);

@@ -207,7 +207,10 @@ class OrderController extends Controller
         $invoiceNumber = 'INV/' . $order->order_number;
         $filename = Str::slug('invoice-' . $order->order_number) . '.pdf';
 
-        $pdf = Pdf::loadView('orders.pdf.invoice', compact('order', 'invoiceNumber', 'logoDataUri'))
+        $pdf = Pdf::setOption([
+            'tempDir' => sys_get_temp_dir(),
+            'fontCache' => sys_get_temp_dir(),
+        ])->loadView('orders.pdf.invoice', compact('order', 'invoiceNumber', 'logoDataUri'))
             ->setPaper('a4', 'portrait');
 
         return $request->boolean('download') ? $pdf->download($filename) : $pdf->stream($filename);

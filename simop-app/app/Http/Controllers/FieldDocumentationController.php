@@ -4,11 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\FieldDocumentation;
 use App\Models\Project;
+use App\Services\CloudinaryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 class FieldDocumentationController extends Controller
 {
@@ -90,7 +91,7 @@ class FieldDocumentationController extends Controller
 
         if ($request->hasFile('file')) {
             $uploadedFile = $request->file('file');
-            $filePath = $uploadedFile->store('field-documentations', 'public');
+            $filePath = app(CloudinaryService::class)->uploadFile($uploadedFile, 'field-documentations/' . $project->id, 'public');
             $fileName = $uploadedFile->getClientOriginalName();
             $mimeType = $uploadedFile->getClientMimeType();
             $fileSize = $uploadedFile->getSize();
@@ -144,7 +145,7 @@ class FieldDocumentationController extends Controller
         return view('field-documentations.show', compact('fieldDocumentation', 'role'));
     }
 
-    public function download(FieldDocumentation $fieldDocumentation): StreamedResponse
+    public function download(FieldDocumentation $fieldDocumentation): Response
     {
         $user = auth()->user();
         $role = $user?->role?->slug;
@@ -158,15 +159,11 @@ class FieldDocumentationController extends Controller
             );
         }
 
-        abort_unless(
-            $fieldDocumentation->file_path && Storage::disk('public')->exists($fieldDocumentation->file_path),
-            404,
-            'Berkas lampiran dokumentasi tidak ditemukan.'
-        );
-
-        return Storage::disk('public')->download(
+        return app(CloudinaryService::class)->serveResponse(
             $fieldDocumentation->file_path,
-            $fieldDocumentation->file_name ?? basename($fieldDocumentation->file_path)
+            'public',
+            $fieldDocumentation->file_name ?? basename((string) $fieldDocumentation->file_path),
+            false
         );
     }
 
@@ -177,9 +174,7 @@ class FieldDocumentationController extends Controller
 
         abort_unless(in_array($role, ['petugas-lapangan', 'admin'], true), 403);
 
-        if ($fieldDocumentation->file_path && Storage::disk('public')->exists($fieldDocumentation->file_path)) {
-            Storage::disk('public')->delete($fieldDocumentation->file_path);
-        }
+        app(CloudinaryService::class)->delete($fieldDocumentation->file_path, 'public');
 
         $fieldDocumentation->delete();
 

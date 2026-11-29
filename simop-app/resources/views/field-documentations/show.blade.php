@@ -81,7 +81,7 @@
                             <p class="text-gray-500 mb-2">Berkas / Foto Bukti Pengerjaan Lapangan</p>
                             @if (\Illuminate\Support\Str::startsWith($fieldDocumentation->mime_type ?? '', 'image/'))
                                 <div class="mb-3">
-                                    <img src="{{ asset('storage/' . $fieldDocumentation->file_path) }}"
+                                    <img src="{{ \App\Services\CloudinaryService::publicUrl($fieldDocumentation->file_path) }}"
                                          alt="{{ $fieldDocumentation->title }}"
                                          class="max-h-96 rounded-lg border border-gray-200 shadow-sm">
                                 </div>
