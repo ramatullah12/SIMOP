@@ -792,7 +792,6 @@
                     closeConfirmModal();
                 }
             });
-
             submitBtn.addEventListener('click', function () {
                 if (pendingForm) {
                     var formToSubmit = pendingForm;
