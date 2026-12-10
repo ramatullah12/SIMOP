@@ -273,5 +273,43 @@
             </p>
         </div>
     </div>
+
+    <script>
+        (function () {
+            var lastSync = Date.now();
+
+            function syncCsrfToken() {
+                fetch('{{ route('csrf.refresh') }}', {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                    headers: { 'Accept': 'application/json' }
+                })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (data) {
+                        if (!data || !data.token) return;
+                        lastSync = Date.now();
+                        var meta = document.querySelector('meta[name="csrf-token"]');
+                        if (meta) meta.setAttribute('content', data.token);
+                        document.querySelectorAll('input[name="_token"]').forEach(function (inp) {
+                            inp.value = data.token;
+                        });
+                    })
+                    .catch(function () {});
+            }
+
+            window.addEventListener('pageshow', function (e) {
+                if (e.persisted) syncCsrfToken();
+            });
+
+            document.addEventListener('visibilitychange', function () {
+                if (document.visibilityState === 'visible' && (Date.now() - lastSync) > 300000) {
+                    syncCsrfToken();
+                }
+            });
+
+            setInterval(syncCsrfToken, 1800000);
+        })();
+    </script>
 </body>
 </html>
