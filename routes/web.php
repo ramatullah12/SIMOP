@@ -43,6 +43,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('surveys.approve-direktur');
     Route::post('/surveys/{survey}/reject-direktur', [SurveyController::class, 'rejectByDirektur'])
         ->name('surveys.reject-direktur');
+    Route::post('/surveys/{survey}/director-signature', [SurveyController::class, 'saveDirectorSignature'])
+        ->name('surveys.director-signature.save');
+    Route::delete('/surveys/{survey}/director-signature', [SurveyController::class, 'destroyDirectorSignature'])
+        ->name('surveys.director-signature.destroy');
+    Route::get('/surveys/{survey}/director-signature-image', [SurveyController::class, 'directorSignature'])
+        ->name('surveys.director-signature.image');
     Route::post('/surveys/{survey}/start', [SurveyController::class, 'start'])
         ->name('surveys.start');
     Route::post('/surveys/{survey}/finish-field', [SurveyController::class, 'finishField'])

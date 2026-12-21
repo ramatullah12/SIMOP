@@ -51,6 +51,8 @@ class Survey extends Model
         'submitted_to_direktur_at',
         'approved_by',
         'approved_at',
+        'director_signature_path',
+        'director_signed_at',
         'rejection_notes',
         'rejected_by',
         'rejected_at',
@@ -76,6 +78,7 @@ class Survey extends Model
             'scheduled_at' => 'datetime',
             'submitted_to_direktur_at' => 'datetime',
             'approved_at' => 'datetime',
+            'director_signed_at' => 'datetime',
             'rejected_at' => 'datetime',
             'sps_issued_at' => 'datetime',
             'started_at' => 'datetime',
@@ -138,6 +141,11 @@ class Survey extends Model
     public function isSigned(): bool
     {
         return ! empty($this->signature_path) && $this->signed_at !== null;
+    }
+
+    public function hasDirectorSignature(): bool
+    {
+        return ! empty($this->director_signature_path) && $this->director_signed_at !== null;
     }
 
     public function getCustomerDisplayNameAttribute(): string

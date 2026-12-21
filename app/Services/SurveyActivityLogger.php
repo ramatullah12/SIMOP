@@ -42,6 +42,8 @@ class SurveyActivityLogger
             'diperbarui' => 'Pengajuan Diperbaiki',
             'dikirim_direktur' => 'Dikirim ke Direktur',
             'disetujui' => 'Disetujui Direktur',
+            'ttd_direktur' => 'Tanda Tangan Direktur (SPS)',
+            'hapus_ttd_direktur' => 'Tanda Tangan Direktur Dihapus',
             'ditolak' => 'Ditolak Direktur',
             'sps_terbit' => 'SPS Diterbitkan',
             'survei_dimulai' => 'Survei Dimulai',

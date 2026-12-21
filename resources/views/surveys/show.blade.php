@@ -206,9 +206,10 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-1">
                         {{-- Form Approve --}}
-                        <form method="POST" action="{{ route('surveys.approve-direktur', $survey) }}" class="p-5 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-300 space-y-4 shadow-sm flex flex-col justify-between">
+                        <form method="POST" action="{{ route('surveys.approve-direktur', $survey) }}" id="directorApproveForm" class="p-5 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-300 space-y-4 shadow-sm flex flex-col justify-between">
                             @csrf
-                            <div class="space-y-2">
+                            <input type="hidden" name="director_signature" id="directorApproveSigInput">
+                            <div class="space-y-3">
                                 <div class="flex items-center gap-2 text-emerald-900 font-bold text-sm">
                                     <div class="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs">✓</div>
                                     <span>Pilihan 1: Setujui & Terbitkan SPS</span>
@@ -220,6 +221,32 @@
                                     <label class="block text-xs font-semibold text-emerald-900 mb-1">Catatan Instruksi Direktur (Opsional)</label>
                                     <textarea name="approval_notes" rows="2" placeholder="Catatan instruksi teknis untuk petugas survei..."
                                               class="w-full rounded-xl border-emerald-300 text-xs focus:ring-emerald-500 focus:border-emerald-500 shadow-sm"></textarea>
+                                </div>
+
+                                <div>
+                                    <div class="flex items-center justify-between mb-1">
+                                        <label class="block text-xs font-semibold text-emerald-900">
+                                            Tanda Tangan Direktur (Opsional)
+                                        </label>
+                                        <button type="button" data-clear-pad="directorApproveCanvas"
+                                                class="text-[11px] font-semibold text-rose-600 hover:text-rose-800 px-2 py-0.5 rounded border border-rose-200 bg-white hover:bg-rose-50 transition">
+                                            Bersihkan TTD
+                                        </button>
+                                    </div>
+                                    <div class="w-full border-2 border-dashed border-emerald-300 rounded-xl bg-white overflow-hidden" style="position: relative; touch-action: none; user-select: none; -webkit-user-select: none;">
+                                        <div id="directorApproveCanvasPlaceholder" class="text-slate-400 text-[11px] p-2 text-center" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; z-index: 1;">
+                                            <span class="font-semibold text-slate-500">Bubuhkan TTD Direktur di sini (opsional)</span>
+                                            <span class="text-[10px] text-slate-400">Jika diisi, TTD langsung muncul di PDF SPS. Jika kosong, area TTD PDF dibiarkan kosong.</span>
+                                        </div>
+                                        <canvas id="directorApproveCanvas" class="director-sig-canvas"
+                                                data-input="directorApproveSigInput"
+                                                data-placeholder="directorApproveCanvasPlaceholder"
+                                                data-required="false"
+                                                style="position: relative; z-index: 2; width: 100%; height: 150px; cursor: crosshair; touch-action: none; display: block; background: transparent;"></canvas>
+                                    </div>
+                                    @error('director_signature')
+                                        <p class="text-[11px] text-rose-600 font-semibold mt-1">{{ $message }}</p>
+                                    @enderror
                                 </div>
                             </div>
                             <button type="submit"
@@ -362,6 +389,102 @@
                             <p class="mt-1 leading-relaxed whitespace-pre-line">{{ $survey->approval_notes }}</p>
                         </div>
                     @endif
+
+                    {{-- TANDA TANGAN DIGITAL DIREKTUR PADA SPS --}}
+                    <div class="rounded-2xl border border-blue-200 bg-slate-50/70 p-4 space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                            <div>
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-800">
+                                    Tanda Tangan Direktur pada Surat Perintah Survei (SPS)
+                                </h4>
+                                <p class="text-[11px] text-slate-500 mt-0.5">
+                                    @if ($survey->hasDirectorSignature())
+                                        Tanda tangan Direktur sudah tersimpan dan akan muncul otomatis di PDF SPS.
+                                    @else
+                                        Belum ada tanda tangan digital Direktur. Area tanda tangan pada PDF SPS saat ini dibiarkan kosong.
+                                    @endif
+                                </p>
+                            </div>
+                            @if ($survey->hasDirectorSignature())
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+                                    ✓ TTD Direktur Tersimpan
+                                </span>
+                            @else
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-200 text-slate-700 text-[11px] font-semibold">
+                                    TTD PDF Kosong
+                                </span>
+                            @endif
+                        </div>
+
+                        @if ($survey->hasDirectorSignature() && $role !== 'client')
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-xl border border-slate-200 p-4">
+                                <div class="flex items-center gap-4">
+                                    <div class="border border-slate-200 rounded-lg bg-slate-50 px-3 py-2">
+                                        <img src="{{ route('surveys.director-signature.image', $survey) }}"
+                                             alt="Tanda Tangan Direktur"
+                                             class="h-16 object-contain">
+                                    </div>
+                                    <div class="text-xs space-y-0.5">
+                                        <p class="font-bold text-slate-900">{{ $survey->approver?->name ?? 'Direktur' }}</p>
+                                        <p class="text-slate-500">Ditandatangani pada {{ $survey->director_signed_at?->format('d F Y, H:i') }} WIB</p>
+                                    </div>
+                                </div>
+
+                                @if ($role === 'direktur')
+                                    <form method="POST" action="{{ route('surveys.director-signature.destroy', $survey) }}"
+                                          onsubmit="return confirm('Kosongkan tanda tangan Direktur pada SPS ini? Area TTD pada PDF SPS akan kembali kosong.');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit"
+                                                class="px-3.5 py-2 rounded-xl border border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100 text-xs font-bold transition">
+                                            Kosongkan TTD di PDF
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        @endif
+
+                        @if ($role === 'direktur')
+                            <form method="POST" action="{{ route('surveys.director-signature.save', $survey) }}" id="directorSpsSignForm" class="space-y-3 pt-1">
+                                @csrf
+                                <input type="hidden" name="director_signature" id="directorSpsSigInput">
+                                <div class="flex items-center justify-between">
+                                    <label class="text-xs font-semibold text-slate-700">
+                                        {{ $survey->hasDirectorSignature() ? 'Perbarui Tanda Tangan Direktur' : 'Bubuhkan Tanda Tangan Direktur Langsung di Sini' }}
+                                    </label>
+                                    <button type="button" data-clear-pad="directorSpsCanvas"
+                                            class="text-[11px] font-semibold text-rose-600 hover:text-rose-800 px-2.5 py-1 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 transition">
+                                        Bersihkan TTD
+                                    </button>
+                                </div>
+
+                                <div class="w-full border-2 border-dashed border-slate-300 rounded-xl bg-white overflow-hidden" style="position: relative; touch-action: none; user-select: none; -webkit-user-select: none;">
+                                    <div id="directorSpsCanvasPlaceholder" class="text-slate-400 text-xs p-3 text-center" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; z-index: 1;">
+                                        <span class="font-semibold text-slate-600">Silakan bubuhkan tanda tangan Direktur pada area ini</span>
+                                        <span class="text-[11px] text-slate-400 mt-0.5">Gunakan jari (HP/Tablet) atau mouse/touchpad (Laptop/PC), lalu klik Simpan Tanda Tangan.</span>
+                                    </div>
+                                    <canvas id="directorSpsCanvas" class="director-sig-canvas"
+                                            data-input="directorSpsSigInput"
+                                            data-placeholder="directorSpsCanvasPlaceholder"
+                                            data-required="true"
+                                            style="position: relative; z-index: 2; width: 100%; height: 170px; cursor: crosshair; touch-action: none; display: block; background: transparent;"></canvas>
+                                </div>
+                                @error('director_signature')
+                                    <p class="text-xs text-rose-600 font-semibold">{{ $message }}</p>
+                                @enderror
+
+                                <div class="flex justify-end">
+                                    <button type="submit"
+                                            class="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 shadow-sm transition">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                                        </svg>
+                                        {{ $survey->hasDirectorSignature() ? 'Simpan Perubahan TTD Direktur' : 'Simpan TTD Direktur ke SPS' }}
+                                    </button>
+                                </div>
+                            </form>
+                        @endif
+                    </div>
                 </div>
             @endif
 
@@ -669,4 +792,184 @@
             </div>
         </div>
     @endif
+
+    {{-- Script Signature Pad Direktur (Mouse, Touchpad & Touch) --}}
+    <script>
+        (function () {
+            function bindSignatureCanvas(canvas) {
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return;
+
+                const sigInput = document.getElementById(canvas.dataset.input || '');
+                const placeholder = document.getElementById(canvas.dataset.placeholder || '');
+                const clearBtn = document.querySelector('[data-clear-pad="' + canvas.id + '"]');
+                const form = canvas.closest('form');
+                const isRequired = canvas.dataset.required === 'true';
+
+                const cssHeight = parseInt(canvas.style.height, 10) || 160;
+                let isDrawing = false;
+                let hasDrawn = false;
+                let lastPoint = null;
+                let activePointerId = null;
+
+                function applyPenStyle(dpr) {
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                    ctx.lineWidth = 2.4;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    ctx.strokeStyle = '#0f2b5c';
+                    ctx.fillStyle = '#0f2b5c';
+                }
+
+                function resizeCanvas() {
+                    const rect = canvas.getBoundingClientRect();
+                    const cssWidth = Math.floor(rect.width || canvas.parentElement?.clientWidth || 0);
+                    if (cssWidth <= 0) return;
+
+                    const dpr = window.devicePixelRatio || 1;
+                    let snapshot = null;
+
+                    if (hasDrawn && canvas.width > 0 && canvas.height > 0) {
+                        snapshot = document.createElement('canvas');
+                        snapshot.width = canvas.width;
+                        snapshot.height = canvas.height;
+                        const snapCtx = snapshot.getContext('2d');
+                        if (snapCtx) snapCtx.drawImage(canvas, 0, 0);
+                    }
+
+                    canvas.width = Math.round(cssWidth * dpr);
+                    canvas.height = Math.round(cssHeight * dpr);
+                    applyPenStyle(dpr);
+
+                    if (snapshot) {
+                        ctx.drawImage(snapshot, 0, 0, cssWidth, cssHeight);
+                    }
+                }
+
+                function getPos(e) {
+                    const rect = canvas.getBoundingClientRect();
+                    let clientX = e.clientX;
+                    let clientY = e.clientY;
+                    if (e.touches && e.touches.length > 0) {
+                        clientX = e.touches[0].clientX;
+                        clientY = e.touches[0].clientY;
+                    } else if (e.changedTouches && e.changedTouches.length > 0) {
+                        clientX = e.changedTouches[0].clientX;
+                        clientY = e.changedTouches[0].clientY;
+                    }
+                    return { x: clientX - rect.left, y: clientY - rect.top };
+                }
+
+                function startDraw(e) {
+                    if (e.type === 'pointerdown' && e.button !== 0 && e.pointerType === 'mouse') return;
+                    if (canvas.width === 0 || canvas.height === 0) resizeCanvas();
+                    e.preventDefault();
+
+                    isDrawing = true;
+                    if (e.pointerId !== undefined) {
+                        activePointerId = e.pointerId;
+                        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+                    }
+
+                    const pos = getPos(e);
+                    lastPoint = pos;
+
+                    ctx.beginPath();
+                    ctx.arc(pos.x, pos.y, 1.2, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    hasDrawn = true;
+                    if (placeholder) placeholder.style.display = 'none';
+                }
+
+                function draw(e) {
+                    if (!isDrawing) return;
+                    if (activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+                    e.preventDefault();
+
+                    const pos = getPos(e);
+                    if (lastPoint) {
+                        const midX = (lastPoint.x + pos.x) / 2;
+                        const midY = (lastPoint.y + pos.y) / 2;
+                        ctx.beginPath();
+                        ctx.moveTo(lastPoint.x, lastPoint.y);
+                        ctx.quadraticCurveTo(lastPoint.x, lastPoint.y, midX, midY);
+                        ctx.lineTo(pos.x, pos.y);
+                        ctx.stroke();
+                    }
+                    lastPoint = pos;
+                    hasDrawn = true;
+                }
+
+                function stopDraw(e) {
+                    if (!isDrawing) return;
+                    if (activePointerId !== null && e && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+                    isDrawing = false;
+                    lastPoint = null;
+                    if (activePointerId !== null) {
+                        try { canvas.releasePointerCapture(activePointerId); } catch (_) {}
+                        activePointerId = null;
+                    }
+                }
+
+                resizeCanvas();
+                window.addEventListener('load', resizeCanvas);
+                window.addEventListener('resize', resizeCanvas);
+
+                if (window.PointerEvent) {
+                    canvas.addEventListener('pointerdown', startDraw);
+                    canvas.addEventListener('pointermove', draw);
+                    canvas.addEventListener('pointerup', stopDraw);
+                    canvas.addEventListener('pointercancel', stopDraw);
+                    window.addEventListener('pointerup', stopDraw);
+                } else {
+                    canvas.addEventListener('mousedown', startDraw);
+                    canvas.addEventListener('mousemove', draw);
+                    window.addEventListener('mouseup', stopDraw);
+                    canvas.addEventListener('touchstart', startDraw, { passive: false });
+                    canvas.addEventListener('touchmove', draw, { passive: false });
+                    window.addEventListener('touchend', stopDraw);
+                    window.addEventListener('touchcancel', stopDraw);
+                }
+
+                if (clearBtn) {
+                    clearBtn.addEventListener('click', function () {
+                        const dpr = window.devicePixelRatio || 1;
+                        ctx.setTransform(1, 0, 0, 1, 0, 0);
+                        ctx.clearRect(0, 0, canvas.width, canvas.height);
+                        applyPenStyle(dpr);
+                        hasDrawn = false;
+                        lastPoint = null;
+                        if (sigInput) sigInput.value = '';
+                        if (placeholder) placeholder.style.display = 'flex';
+                    });
+                }
+
+                if (form) {
+                    form.addEventListener('submit', function (e) {
+                        if (!hasDrawn) {
+                            if (isRequired) {
+                                e.preventDefault();
+                                alert('Silakan bubuhkan tanda tangan Direktur terlebih dahulu pada area yang disediakan.');
+                                return false;
+                            }
+                            if (sigInput) sigInput.value = '';
+                            return true;
+                        }
+                        if (sigInput) sigInput.value = canvas.toDataURL('image/png');
+                    });
+                }
+            }
+
+            function initAllDirectorPads() {
+                document.querySelectorAll('.director-sig-canvas').forEach(bindSignatureCanvas);
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', initAllDirectorPads);
+            } else {
+                initAllDirectorPads();
+            }
+        })();
+    </script>
 </x-app-layout>

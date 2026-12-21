@@ -142,6 +142,13 @@
         }
         .ttd-space {
             height: 70px;
+            line-height: 70px;
+            text-align: center;
+        }
+        .ttd-img {
+            max-height: 66px;
+            max-width: 175px;
+            vertical-align: middle;
         }
         .ttd-name {
             font-weight: bold;
@@ -283,7 +290,11 @@
             <td class="sign">
                 <div class="ttd-date">Palembang, {{ $tanggalTerbit }}</div>
                 <div class="ttd-role">{{ $approverPosition }}</div>
-                <div class="ttd-space"></div>
+                <div class="ttd-space">
+                    @if (! empty($directorSignature))
+                        <img src="{{ $directorSignature }}" class="ttd-img" alt="Tanda Tangan Direktur">
+                    @endif
+                </div>
                 <div class="ttd-name">{{ $approverName }}</div>
             </td>
         </tr>
