@@ -136,6 +136,10 @@
         .ttd-date {
             font-weight: bold;
         }
+        .ttd-role {
+            font-weight: bold;
+            margin-top: 2px;
+        }
         .ttd-space {
             height: 70px;
         }
@@ -148,7 +152,8 @@
 <body>
     @php
         $companyAddress = 'Jl. AKBP Cek Agus No. 12 RT 06 RW 01 Kec. IT II Palembang';
-        $approverName = $survey->approver?->name ?? 'Harry Satya Nugraha';
+        $directorUser = $approverUser ?? $survey->approver;
+        $approverName = $directorUser?->name ?? 'Direktur';
         $approverPosition = $approverEmployee?->position ?: 'Direktur';
         $approverAddress = $approverEmployee?->address ?: $companyAddress;
 
@@ -277,6 +282,7 @@
             <td class="spacer"></td>
             <td class="sign">
                 <div class="ttd-date">Palembang, {{ $tanggalTerbit }}</div>
+                <div class="ttd-role">{{ $approverPosition }}</div>
                 <div class="ttd-space"></div>
                 <div class="ttd-name">{{ $approverName }}</div>
             </td>

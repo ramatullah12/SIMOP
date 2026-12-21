@@ -721,10 +721,14 @@ class SurveyController extends Controller
         abort_if($this->role() === 'client', 403);
         abort_unless($survey->approved_at && $survey->sps_number, 404, 'Surat Perintah Survei belum diterbitkan.');
 
-        $survey->load(['order.client', 'assignedUser', 'approver', 'requester']);
+        $survey->load(['order.client', 'assignedUser', 'approver.role', 'requester']);
 
-        $approverEmployee = $survey->approver?->email
-            ? Employee::where('email', $survey->approver->email)->first()
+        $approverUser = ($survey->approver && $survey->approver->role?->slug === 'direktur')
+            ? $survey->approver
+            : (User::whereHas('role', fn ($q) => $q->where('slug', 'direktur'))->orderBy('id')->first() ?? $survey->approver);
+
+        $approverEmployee = $approverUser?->email
+            ? Employee::where('email', $approverUser->email)->first()
             : null;
         $officerEmployee = $survey->assignedUser?->email
             ? Employee::where('email', $survey->assignedUser->email)->first()
@@ -744,7 +748,7 @@ class SurveyController extends Controller
         return $this->pdf(
             $request,
             'surveys.pdf.sps',
-            compact('survey', 'approverEmployee', 'officerEmployee', 'logoDataUri'),
+            compact('survey', 'approverUser', 'approverEmployee', 'officerEmployee', 'logoDataUri'),
             'Surat-Tugas-Survey-' . str_replace('/', '-', $survey->sps_number)
         );
     }
