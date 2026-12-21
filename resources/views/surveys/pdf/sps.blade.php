@@ -123,7 +123,7 @@
         .ttd-wrap {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 32px;
+            margin-top: 28px;
         }
         .ttd-wrap td.spacer {
             width: 55%;
@@ -146,17 +146,17 @@
             margin: 4px 0;
         }
         .ttd-box td.ttd-space {
-            height: 78px;
+            height: 68px;
             text-align: center;
             vertical-align: middle;
-            padding: 4px 0;
+            padding: 2px 0;
         }
         .ttd-img {
             display: inline-block;
             width: auto;
             height: auto;
-            max-height: 70px;
-            max-width: 195px;
+            max-height: 62px;
+            max-width: 185px;
         }
         .ttd-name {
             font-weight: bold;

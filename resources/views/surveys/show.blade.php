@@ -814,7 +814,7 @@
 
                 function applyPenStyle(dpr) {
                     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                    ctx.lineWidth = 3.8;
+                    ctx.lineWidth = 4.6;
                     ctx.lineCap = 'round';
                     ctx.lineJoin = 'round';
                     ctx.strokeStyle = '#0f2b5c';
@@ -875,7 +875,7 @@
                     lastPoint = pos;
 
                     ctx.beginPath();
-                    ctx.arc(pos.x, pos.y, 1.9, 0, Math.PI * 2);
+                    ctx.arc(pos.x, pos.y, 2.3, 0, Math.PI * 2);
                     ctx.fill();
 
                     hasDrawn = true;

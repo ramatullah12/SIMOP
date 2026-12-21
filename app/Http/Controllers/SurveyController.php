@@ -890,7 +890,7 @@ class SurveyController extends Controller
             ?? CloudinaryService::localFileToPdfDataUri(public_path('images/logo-mediasolution.png'));
 
         $directorSignature = ! empty($survey->director_signature_path)
-            ? $cloudinary->getPdfImageDataUri($survey->director_signature_path, self::DISK)
+            ? $cloudinary->getPdfImageDataUri($survey->director_signature_path, self::DISK, true)
             : null;
 
         return $this->pdf(
@@ -914,7 +914,7 @@ class SurveyController extends Controller
             ?? CloudinaryService::localFileToPdfDataUri(public_path('images/logo-mediasolution.jpg'));
 
         $signature = ! empty($survey->signature_path)
-            ? $cloudinary->getPdfImageDataUri($survey->signature_path, self::DISK)
+            ? $cloudinary->getPdfImageDataUri($survey->signature_path, self::DISK, true)
             : null;
 
         $photos = $survey->photos->take(6)->map(function ($photo) use ($cloudinary) {

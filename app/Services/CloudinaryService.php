@@ -183,7 +183,7 @@ class CloudinaryService
      * Ambil Data URI gambar yang aman dirender Dompdf, baik saat ekstensi GD aktif
      * maupun pada environment tanpa GD (seperti Vercel php runtime) dengan transformasi JPEG Cloudinary.
      */
-    public function getPdfImageDataUri(?string $path, string $localDisk = 'local'): ?string
+    public function getPdfImageDataUri(?string $path, string $localDisk = 'local', bool $trimTransparent = false): ?string
     {
         if (! $path) {
             return null;
@@ -193,20 +193,33 @@ class CloudinaryService
         $bytes = null;
 
         if (self::isRemoteUrl($path)) {
-            $fetchUrl = (! $hasGd) ? $this->cloudinaryJpegUrl($path) : $path;
-
-            try {
-                $response = Http::timeout(15)->get($fetchUrl);
-                if ($response->successful()) {
-                    $bytes = $response->body();
-                } elseif ($fetchUrl !== $path) {
-                    $fallback = Http::timeout(15)->get($path);
-                    if ($fallback->successful()) {
-                        $bytes = $fallback->body();
+            $candidateUrls = [];
+            if (! $hasGd) {
+                if ($trimTransparent) {
+                    $trimmedUrl = $this->cloudinaryJpegUrl($path, true);
+                    if ($trimmedUrl !== $path) {
+                        $candidateUrls[] = $trimmedUrl;
                     }
                 }
-            } catch (\Throwable $e) {
-                Log::warning('Failed to fetch remote media bytes for PDF', ['url' => $fetchUrl, 'error' => $e->getMessage()]);
+                $jpegUrl = $this->cloudinaryJpegUrl($path, false);
+                if (! in_array($jpegUrl, $candidateUrls, true)) {
+                    $candidateUrls[] = $jpegUrl;
+                }
+            }
+            if (! in_array($path, $candidateUrls, true)) {
+                $candidateUrls[] = $path;
+            }
+
+            foreach ($candidateUrls as $fetchUrl) {
+                try {
+                    $response = Http::timeout(15)->get($fetchUrl);
+                    if ($response->successful() && $response->body() !== '') {
+                        $bytes = $response->body();
+                        break;
+                    }
+                } catch (\Throwable $e) {
+                    Log::warning('Failed to fetch remote media bytes for PDF', ['url' => $fetchUrl, 'error' => $e->getMessage()]);
+                }
             }
         } elseif (Storage::disk($localDisk)->exists($path)) {
             $bytes = Storage::disk($localDisk)->get($path);
@@ -216,7 +229,90 @@ class CloudinaryService
             return null;
         }
 
+        if ($trimTransparent && $hasGd) {
+            $bytes = self::trimTransparentPngWithGd($bytes);
+        }
+
         return self::bytesToPdfDataUri($bytes, $this->getMimeType($path, $localDisk, 'image/jpeg'));
+    }
+
+    /**
+     * Pangkas margin transparan di sekitar goresan PNG menggunakan GD (saat GD tersedia).
+     */
+    private static function trimTransparentPngWithGd(string $bytes): string
+    {
+        if (! extension_loaded('gd') || ! str_starts_with($bytes, "\x89PNG\r\n\x1a\n")) {
+            return $bytes;
+        }
+
+        $src = @imagecreatefromstring($bytes);
+        if (! $src) {
+            return $bytes;
+        }
+
+        $w = imagesx($src);
+        $h = imagesy($src);
+        $minX = $w;
+        $minY = $h;
+        $maxX = -1;
+        $maxY = -1;
+
+        for ($y = 0; $y < $h; $y++) {
+            for ($x = 0; $x < $w; $x++) {
+                $rgba = imagecolorat($src, $x, $y);
+                $alpha = ($rgba >> 24) & 0x7F;
+                if ($alpha < 120) {
+                    if ($x < $minX) {
+                        $minX = $x;
+                    }
+                    if ($x > $maxX) {
+                        $maxX = $x;
+                    }
+                    if ($y < $minY) {
+                        $minY = $y;
+                    }
+                    if ($y > $maxY) {
+                        $maxY = $y;
+                    }
+                }
+            }
+        }
+
+        if ($maxX < $minX || $maxY < $minY) {
+            imagedestroy($src);
+
+            return $bytes;
+        }
+
+        $pad = 10;
+        $sx = max(0, $minX - $pad);
+        $sy = max(0, $minY - $pad);
+        $ex = min($w - 1, $maxX + $pad);
+        $ey = min($h - 1, $maxY + $pad);
+        $cropW = $ex - $sx + 1;
+        $cropH = $ey - $sy + 1;
+
+        $dst = imagecreatetruecolor($cropW, $cropH);
+        if (! $dst) {
+            imagedestroy($src);
+
+            return $bytes;
+        }
+
+        imagealphablending($dst, false);
+        imagesavealpha($dst, true);
+        $transparent = imagecolorallocatealpha($dst, 255, 255, 255, 127);
+        imagefilledrectangle($dst, 0, 0, $cropW - 1, $cropH - 1, $transparent);
+        imagecopy($dst, $src, 0, 0, $sx, $sy, $cropW, $cropH);
+
+        ob_start();
+        imagepng($dst);
+        $trimmed = ob_get_clean();
+
+        imagedestroy($dst);
+        imagedestroy($src);
+
+        return is_string($trimmed) && $trimmed !== '' ? $trimmed : $bytes;
     }
 
     /**
@@ -279,16 +375,18 @@ class CloudinaryService
         return null;
     }
 
-    private function cloudinaryJpegUrl(string $url): string
+    private function cloudinaryJpegUrl(string $url, bool $trimTransparent = false): string
     {
         if (! str_contains($url, 'res.cloudinary.com') || ! str_contains($url, '/image/upload/')) {
             return $url;
         }
 
         // Ubah PNG transparan menjadi JPEG berlatar putih on-the-fly agar Dompdf tanpa GD tetap bisa merender.
+        $transform = $trimTransparent ? 'e_trim:5/b_white,f_jpg,q_95/' : 'b_white,f_jpg,q_95/';
+
         return preg_replace(
-            '#(/image/upload/)(?!b_white,f_jpg)#',
-            '$1b_white,f_jpg,q_95/',
+            '#(/image/upload/)(?!e_trim|b_white,f_jpg)#',
+            '$1' . $transform,
             $url,
             1
         ) ?: $url;
