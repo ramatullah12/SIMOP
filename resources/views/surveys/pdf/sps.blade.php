@@ -123,7 +123,7 @@
         .ttd-wrap {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 38px;
+            margin-top: 32px;
         }
         .ttd-wrap td.spacer {
             width: 55%;
@@ -140,15 +140,23 @@
             font-weight: bold;
             margin-top: 2px;
         }
-        .ttd-space {
-            height: 70px;
-            line-height: 70px;
+        .ttd-box {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 4px 0;
+        }
+        .ttd-box td.ttd-space {
+            height: 78px;
             text-align: center;
+            vertical-align: middle;
+            padding: 4px 0;
         }
         .ttd-img {
-            max-height: 66px;
-            max-width: 175px;
-            vertical-align: middle;
+            display: inline-block;
+            width: auto;
+            height: auto;
+            max-height: 70px;
+            max-width: 195px;
         }
         .ttd-name {
             font-weight: bold;
@@ -290,11 +298,15 @@
             <td class="sign">
                 <div class="ttd-date">Palembang, {{ $tanggalTerbit }}</div>
                 <div class="ttd-role">{{ $approverPosition }}</div>
-                <div class="ttd-space">
-                    @if (! empty($directorSignature))
-                        <img src="{{ $directorSignature }}" class="ttd-img" alt="Tanda Tangan Direktur">
-                    @endif
-                </div>
+                <table class="ttd-box">
+                    <tr>
+                        <td class="ttd-space">
+                            @if (! empty($directorSignature))
+                                <img src="{{ $directorSignature }}" class="ttd-img" alt="Tanda Tangan Direktur">
+                            @endif
+                        </td>
+                    </tr>
+                </table>
                 <div class="ttd-name">{{ $approverName }}</div>
             </td>
         </tr>

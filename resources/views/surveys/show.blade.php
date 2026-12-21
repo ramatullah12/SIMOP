@@ -458,7 +458,7 @@
                                     </button>
                                 </div>
 
-                                <div class="w-full border-2 border-dashed border-slate-300 rounded-xl bg-white overflow-hidden" style="position: relative; touch-action: none; user-select: none; -webkit-user-select: none;">
+                                <div class="max-w-md w-full border-2 border-dashed border-slate-300 rounded-xl bg-white overflow-hidden" style="position: relative; touch-action: none; user-select: none; -webkit-user-select: none;">
                                     <div id="directorSpsCanvasPlaceholder" class="text-slate-400 text-xs p-3 text-center" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; z-index: 1;">
                                         <span class="font-semibold text-slate-600">Silakan bubuhkan tanda tangan Direktur pada area ini</span>
                                         <span class="text-[11px] text-slate-400 mt-0.5">Gunakan jari (HP/Tablet) atau mouse/touchpad (Laptop/PC), lalu klik Simpan Tanda Tangan.</span>
@@ -814,7 +814,7 @@
 
                 function applyPenStyle(dpr) {
                     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                    ctx.lineWidth = 2.4;
+                    ctx.lineWidth = 3.8;
                     ctx.lineCap = 'round';
                     ctx.lineJoin = 'round';
                     ctx.strokeStyle = '#0f2b5c';
@@ -875,7 +875,7 @@
                     lastPoint = pos;
 
                     ctx.beginPath();
-                    ctx.arc(pos.x, pos.y, 1.2, 0, Math.PI * 2);
+                    ctx.arc(pos.x, pos.y, 1.9, 0, Math.PI * 2);
                     ctx.fill();
 
                     hasDrawn = true;
@@ -901,9 +901,60 @@
                     hasDrawn = true;
                 }
 
+                function exportTrimmedSignaturePng() {
+                    if (!hasDrawn || canvas.width <= 0 || canvas.height <= 0) {
+                        return '';
+                    }
+
+                    const w = canvas.width;
+                    const h = canvas.height;
+                    const imgData = ctx.getImageData(0, 0, w, h).data;
+
+                    let minX = w;
+                    let minY = h;
+                    let maxX = -1;
+                    let maxY = -1;
+
+                    for (let y = 0; y < h; y++) {
+                        const rowOffset = y * w * 4;
+                        for (let x = 0; x < w; x++) {
+                            if (imgData[rowOffset + x * 4 + 3] > 10) {
+                                if (x < minX) minX = x;
+                                if (x > maxX) maxX = x;
+                                if (y < minY) minY = y;
+                                if (y > maxY) maxY = y;
+                            }
+                        }
+                    }
+
+                    if (maxX < minX || maxY < minY) {
+                        return '';
+                    }
+
+                    const dpr = window.devicePixelRatio || 1;
+                    const pad = Math.round(12 * dpr);
+                    const sx = Math.max(0, minX - pad);
+                    const sy = Math.max(0, minY - pad);
+                    const ex = Math.min(w - 1, maxX + pad);
+                    const ey = Math.min(h - 1, maxY + pad);
+                    const cropW = ex - sx + 1;
+                    const cropH = ey - sy + 1;
+
+                    const out = document.createElement('canvas');
+                    out.width = cropW;
+                    out.height = cropH;
+                    const outCtx = out.getContext('2d');
+                    if (!outCtx) {
+                        return canvas.toDataURL('image/png');
+                    }
+                    outCtx.drawImage(canvas, sx, sy, cropW, cropH, 0, 0, cropW, cropH);
+
+                    return out.toDataURL('image/png');
+                }
+
                 function syncSignatureInput() {
                     if (!sigInput) return;
-                    sigInput.value = hasDrawn ? canvas.toDataURL('image/png') : '';
+                    sigInput.value = hasDrawn ? exportTrimmedSignaturePng() : '';
                 }
 
                 function stopDraw(e) {
@@ -953,7 +1004,8 @@
 
                 if (form) {
                     form.addEventListener('submit', function (e) {
-                        if (!hasDrawn) {
+                        const dataUrl = exportTrimmedSignaturePng();
+                        if (!hasDrawn || !dataUrl) {
                             if (isRequired) {
                                 e.preventDefault();
                                 alert('Silakan bubuhkan tanda tangan Direktur terlebih dahulu pada area yang disediakan.');
@@ -962,7 +1014,7 @@
                             if (sigInput) sigInput.value = '';
                             return true;
                         }
-                        if (sigInput) sigInput.value = canvas.toDataURL('image/png');
+                        if (sigInput) sigInput.value = dataUrl;
                     });
                 }
             }
