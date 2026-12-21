@@ -55,6 +55,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('surveys.finish-field');
     Route::post('/surveys/{survey}/signature', [SurveyController::class, 'saveSignature'])
         ->name('surveys.signature.save');
+    Route::post('/surveys/{survey}/surveyor-signature', [SurveyController::class, 'saveSurveyorSignature'])
+        ->name('surveys.surveyor-signature.save');
+    Route::delete('/surveys/{survey}/surveyor-signature', [SurveyController::class, 'destroySurveyorSignature'])
+        ->name('surveys.surveyor-signature.destroy');
     Route::post('/surveys/{survey}/submit-result', [SurveyController::class, 'submitResult'])
         ->name('surveys.submit-result');
     Route::post('/surveys/{survey}/open-correction', [SurveyController::class, 'openCorrection'])
@@ -63,6 +67,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('surveys.photos.destroy');
     Route::get('/surveys/{survey}/signature-image', [SurveyController::class, 'signature'])
         ->name('surveys.signature.image');
+    Route::get('/surveys/{survey}/surveyor-signature-image', [SurveyController::class, 'surveyorSignature'])
+        ->name('surveys.surveyor-signature.image');
     Route::get('/surveys/{survey}/photos/{photo}', [SurveyController::class, 'photo'])
         ->name('surveys.photos.show');
     Route::get('/surveys/{survey}/pdf/request', [SurveyController::class, 'requestPdf'])

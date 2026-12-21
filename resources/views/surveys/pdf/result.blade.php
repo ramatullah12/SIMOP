@@ -462,7 +462,11 @@
                         </tr>
                         <tr>
                             <td>
-                                <div class="sig-img-wrap"></div>
+                                <div class="sig-img-wrap">
+                                    @if (! empty($surveyorSignature))
+                                        <img src="{{ $surveyorSignature }}" class="sig-img" alt="Tanda Tangan Surveyor">
+                                    @endif
+                                </div>
                                 <div class="sig-name">( {{ $survey->assignedUser?->name ?? '................................' }} )</div>
                                 <div class="sig-time">{{ $survey->executed_on?->format('d/m/Y') ?? '-' }}</div>
                             </td>

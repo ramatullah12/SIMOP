@@ -316,6 +316,97 @@
                 </div>
             </div>
 
+            {{-- BAGIAN TAMBAHAN: TANDA TANGAN DIGITAL PETUGAS SURVEI (SURVEYOR) --}}
+            <div class="bg-white rounded-2xl border border-blue-200 shadow-sm overflow-hidden">
+                <div class="px-6 py-4 border-b border-blue-100 bg-blue-50/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center flex-shrink-0 shadow-sm">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-slate-900 text-base">Tanda Tangan Digital Surveyor (Petugas Lapangan)</h3>
+                            <p class="text-xs text-slate-600 mt-0.5">
+                                Tanda tangan petugas survei untuk ditampilkan pada kolom <strong>SURVEYOR</strong> di PDF Form Hasil Survei.
+                            </p>
+                        </div>
+                    </div>
+                    @if ($survey->hasSurveyorSignature())
+                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-200">
+                            ✓ TTD Surveyor Tersimpan
+                        </span>
+                    @endif
+                </div>
+
+                <div class="p-6 space-y-4">
+                    @if ($survey->hasSurveyorSignature())
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl bg-emerald-50/60 border border-emerald-200 p-4">
+                            <div class="flex items-center gap-4">
+                                <div class="bg-white border border-slate-200 rounded-lg px-3 py-2">
+                                    <img src="{{ route('surveys.surveyor-signature.image', $survey) }}"
+                                         alt="Tanda Tangan Surveyor"
+                                         class="h-16 object-contain">
+                                </div>
+                                <div class="text-xs space-y-0.5">
+                                    <p class="font-bold text-slate-900">{{ $survey->assignedUser?->name ?? auth()->user()->name }}</p>
+                                    <p class="text-slate-500">Ditandatangani pada {{ $survey->surveyor_signed_at?->format('d M Y, H:i') }} WIB</p>
+                                </div>
+                            </div>
+
+                            @if ($survey->status !== \App\Models\Survey::STATUS_DONE)
+                                <form method="POST" action="{{ route('surveys.surveyor-signature.destroy', $survey) }}"
+                                      onsubmit="return confirm('Hapus tanda tangan surveyor saat ini agar bisa ditandatangani ulang?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit"
+                                            class="px-3.5 py-2 rounded-xl border border-rose-200 text-rose-700 bg-white hover:bg-rose-50 text-xs font-bold transition">
+                                        Hapus / Ulangi TTD
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                    @endif
+
+                    @if ($survey->status !== \App\Models\Survey::STATUS_DONE)
+                        <form method="POST" action="{{ route('surveys.surveyor-signature.save', $survey) }}" id="surveyorSignatureForm" class="space-y-3">
+                            @csrf
+                            <input type="hidden" name="surveyor_signature" id="surveyorSignatureInput">
+                            <div class="flex items-center justify-between">
+                                <label class="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                                    {{ $survey->hasSurveyorSignature() ? 'Perbarui Tanda Tangan Surveyor' : 'Area Tanda Tangan Surveyor' }}
+                                </label>
+                                <button type="button" id="clearSurveyorSigBtn"
+                                        class="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-800 px-3 py-1 rounded-lg border border-rose-200 hover:bg-rose-50 transition">
+                                    Bersihkan Tanda Tangan
+                                </button>
+                            </div>
+
+                            <div class="max-w-md w-full border-2 border-dashed border-blue-300 rounded-xl bg-slate-50/70 hover:bg-white transition-colors shadow-inner overflow-hidden" style="position: relative; touch-action: none; user-select: none; -webkit-user-select: none;">
+                                <div id="surveyorCanvasPlaceholder" class="text-slate-400 text-xs p-3 text-center" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; z-index: 1;">
+                                    <p class="font-semibold text-slate-600">Bubuhkan tanda tangan petugas survei di sini</p>
+                                    <span class="text-[11px] text-slate-400 mt-0.5">Menggunakan jari (HP/Tablet) atau mouse/touchpad (Komputer).</span>
+                                </div>
+                                <canvas id="surveyorSignatureCanvas" style="position: relative; z-index: 2; width: 100%; height: 170px; cursor: crosshair; touch-action: none; display: block; background: transparent;"></canvas>
+                            </div>
+                            @error('surveyor_signature')
+                                <p class="text-xs text-rose-600 font-semibold">{{ $message }}</p>
+                            @enderror
+
+                            <div class="flex justify-end">
+                                <button type="submit"
+                                        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 shadow-sm transition">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                                    </svg>
+                                    {{ $survey->hasSurveyorSignature() ? 'Simpan Perubahan TTD Surveyor' : 'Simpan Tanda Tangan Surveyor' }}
+                                </button>
+                            </div>
+                        </form>
+                    @endif
+                </div>
+            </div>
+
             {{-- BAGIAN 2: TANDA TANGAN DIGITAL PELANGGAN --}}
             <div class="bg-white rounded-2xl border-2 border-indigo-200 shadow-lg overflow-hidden">
                 <div class="px-6 py-5 border-b border-indigo-100 bg-gradient-to-r from-indigo-50/80 via-white to-blue-50/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -700,10 +791,212 @@
                 }
             }
 
-            if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', initSignaturePad);
-            } else {
+            function initSurveyorSignaturePad() {
+                const canvas = document.getElementById('surveyorSignatureCanvas');
+                if (!canvas) return;
+
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return;
+
+                const clearBtn = document.getElementById('clearSurveyorSigBtn');
+                const sigInput = document.getElementById('surveyorSignatureInput');
+                const placeholder = document.getElementById('surveyorCanvasPlaceholder');
+                const form = document.getElementById('surveyorSignatureForm');
+
+                const CANVAS_HEIGHT = 170;
+                let isDrawing = false;
+                let hasDrawn = false;
+                let lastPoint = null;
+                let activePointerId = null;
+
+                function applyPenStyle(dpr) {
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                    ctx.lineWidth = 4.2;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    ctx.strokeStyle = '#0f2b5c';
+                    ctx.fillStyle = '#0f2b5c';
+                }
+
+                function resizeCanvas() {
+                    const rect = canvas.getBoundingClientRect();
+                    const cssWidth = Math.floor(rect.width || canvas.parentElement?.clientWidth || 0);
+                    if (cssWidth <= 0) return;
+
+                    const dpr = window.devicePixelRatio || 1;
+                    let snapshot = null;
+
+                    if (hasDrawn && canvas.width > 0 && canvas.height > 0) {
+                        snapshot = document.createElement('canvas');
+                        snapshot.width = canvas.width;
+                        snapshot.height = canvas.height;
+                        const snapCtx = snapshot.getContext('2d');
+                        if (snapCtx) snapCtx.drawImage(canvas, 0, 0);
+                    }
+
+                    canvas.width = Math.round(cssWidth * dpr);
+                    canvas.height = Math.round(CANVAS_HEIGHT * dpr);
+                    applyPenStyle(dpr);
+
+                    if (snapshot) ctx.drawImage(snapshot, 0, 0, cssWidth, CANVAS_HEIGHT);
+                }
+
+                function getPos(e) {
+                    const rect = canvas.getBoundingClientRect();
+                    let clientX = e.clientX;
+                    let clientY = e.clientY;
+                    if (e.touches && e.touches.length > 0) {
+                        clientX = e.touches[0].clientX;
+                        clientY = e.touches[0].clientY;
+                    } else if (e.changedTouches && e.changedTouches.length > 0) {
+                        clientX = e.changedTouches[0].clientX;
+                        clientY = e.changedTouches[0].clientY;
+                    }
+                    return { x: clientX - rect.left, y: clientY - rect.top };
+                }
+
+                function exportTrimmedPng() {
+                    if (!hasDrawn || canvas.width <= 0 || canvas.height <= 0) return '';
+                    const w = canvas.width;
+                    const h = canvas.height;
+                    const imgData = ctx.getImageData(0, 0, w, h).data;
+                    let minX = w, minY = h, maxX = -1, maxY = -1;
+                    for (let y = 0; y < h; y++) {
+                        const row = y * w * 4;
+                        for (let x = 0; x < w; x++) {
+                            if (imgData[row + x * 4 + 3] > 10) {
+                                if (x < minX) minX = x;
+                                if (x > maxX) maxX = x;
+                                if (y < minY) minY = y;
+                                if (y > maxY) maxY = y;
+                            }
+                        }
+                    }
+                    if (maxX < minX || maxY < minY) return '';
+                    const dpr = window.devicePixelRatio || 1;
+                    const pad = Math.round(12 * dpr);
+                    const sx = Math.max(0, minX - pad);
+                    const sy = Math.max(0, minY - pad);
+                    const ex = Math.min(w - 1, maxX + pad);
+                    const ey = Math.min(h - 1, maxY + pad);
+                    const cw = ex - sx + 1;
+                    const ch = ey - sy + 1;
+                    const out = document.createElement('canvas');
+                    out.width = cw;
+                    out.height = ch;
+                    const outCtx = out.getContext('2d');
+                    if (!outCtx) return canvas.toDataURL('image/png');
+                    outCtx.drawImage(canvas, sx, sy, cw, ch, 0, 0, cw, ch);
+                    return out.toDataURL('image/png');
+                }
+
+                function syncInput() {
+                    if (sigInput) sigInput.value = hasDrawn ? exportTrimmedPng() : '';
+                }
+
+                function startDraw(e) {
+                    if (e.type === 'pointerdown' && e.button !== 0 && e.pointerType === 'mouse') return;
+                    if (canvas.width === 0 || canvas.height === 0) resizeCanvas();
+                    e.preventDefault();
+                    isDrawing = true;
+                    if (e.pointerId !== undefined) {
+                        activePointerId = e.pointerId;
+                        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+                    }
+                    const pos = getPos(e);
+                    lastPoint = pos;
+                    ctx.beginPath();
+                    ctx.arc(pos.x, pos.y, 2.1, 0, Math.PI * 2);
+                    ctx.fill();
+                    hasDrawn = true;
+                    if (placeholder) placeholder.style.display = 'none';
+                }
+
+                function draw(e) {
+                    if (!isDrawing) return;
+                    if (activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+                    e.preventDefault();
+                    const pos = getPos(e);
+                    if (lastPoint) {
+                        const midX = (lastPoint.x + pos.x) / 2;
+                        const midY = (lastPoint.y + pos.y) / 2;
+                        ctx.beginPath();
+                        ctx.moveTo(lastPoint.x, lastPoint.y);
+                        ctx.quadraticCurveTo(lastPoint.x, lastPoint.y, midX, midY);
+                        ctx.lineTo(pos.x, pos.y);
+                        ctx.stroke();
+                    }
+                    lastPoint = pos;
+                    hasDrawn = true;
+                }
+
+                function stopDraw(e) {
+                    if (!isDrawing) return;
+                    if (activePointerId !== null && e && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+                    isDrawing = false;
+                    lastPoint = null;
+                    if (activePointerId !== null) {
+                        try { canvas.releasePointerCapture(activePointerId); } catch (_) {}
+                        activePointerId = null;
+                    }
+                    syncInput();
+                }
+
+                resizeCanvas();
+                window.addEventListener('load', resizeCanvas);
+                window.addEventListener('resize', resizeCanvas);
+
+                if (window.PointerEvent) {
+                    canvas.addEventListener('pointerdown', startDraw);
+                    canvas.addEventListener('pointermove', draw);
+                    canvas.addEventListener('pointerup', stopDraw);
+                    canvas.addEventListener('pointercancel', stopDraw);
+                    window.addEventListener('pointerup', stopDraw);
+                } else {
+                    canvas.addEventListener('mousedown', startDraw);
+                    canvas.addEventListener('mousemove', draw);
+                    window.addEventListener('mouseup', stopDraw);
+                    canvas.addEventListener('touchstart', startDraw, { passive: false });
+                    canvas.addEventListener('touchmove', draw, { passive: false });
+                    window.addEventListener('touchend', stopDraw);
+                    window.addEventListener('touchcancel', stopDraw);
+                }
+
+                if (clearBtn) {
+                    clearBtn.addEventListener('click', function () {
+                        const dpr = window.devicePixelRatio || 1;
+                        ctx.setTransform(1, 0, 0, 1, 0, 0);
+                        ctx.clearRect(0, 0, canvas.width, canvas.height);
+                        applyPenStyle(dpr);
+                        hasDrawn = false;
+                        lastPoint = null;
+                        if (sigInput) sigInput.value = '';
+                        if (placeholder) placeholder.style.display = 'flex';
+                    });
+                }
+
+                if (form) {
+                    form.addEventListener('submit', function (e) {
+                        const dataUrl = exportTrimmedPng();
+                        if (!hasDrawn || !dataUrl) {
+                            e.preventDefault();
+                            alert('Silakan bubuhkan tanda tangan petugas survei terlebih dahulu pada area canvas.');
+                            return false;
+                        }
+                        if (sigInput) sigInput.value = dataUrl;
+                    });
+                }
+            }
+
+            function initAllResultPads() {
                 initSignaturePad();
+                initSurveyorSignaturePad();
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', initAllResultPads);
+            } else {
+                initAllResultPads();
             }
         })();
     </script>

@@ -70,6 +70,8 @@ class Survey extends Model
         'signer_identity',
         'signer_agreed',
         'signed_at',
+        'surveyor_signature_path',
+        'surveyor_signed_at',
     ];
 
     protected function casts(): array
@@ -86,6 +88,7 @@ class Survey extends Model
             'executed_on' => 'date',
             'completed_at' => 'datetime',
             'signed_at' => 'datetime',
+            'surveyor_signed_at' => 'datetime',
             'signer_agreed' => 'boolean',
         ];
     }
@@ -146,6 +149,11 @@ class Survey extends Model
     public function hasDirectorSignature(): bool
     {
         return ! empty($this->director_signature_path) && $this->director_signed_at !== null;
+    }
+
+    public function hasSurveyorSignature(): bool
+    {
+        return ! empty($this->surveyor_signature_path) && $this->surveyor_signed_at !== null;
     }
 
     public function getCustomerDisplayNameAttribute(): string

@@ -824,11 +824,119 @@ class SurveyController extends Controller
         return back()->with('success', 'Tanda tangan Direktur dikosongkan. Area tanda tangan pada PDF SPS kini kosong.');
     }
 
+    /** Menyimpan atau memperbarui tanda tangan digital Petugas Survei (Surveyor). */
+    public function saveSurveyorSignature(Request $request, Survey $survey): RedirectResponse
+    {
+        $this->authorizeOfficer($survey);
+
+        if ($survey->status === Survey::STATUS_DONE) {
+            return back()->with('error', 'Survei sudah selesai sehingga tanda tangan petugas tidak dapat diubah.');
+        }
+
+        $validated = $request->validate([
+            'surveyor_signature' => ['required', 'string'],
+        ], [
+            'surveyor_signature.required' => 'Tanda tangan petugas survei belum dibubuhkan.',
+        ]);
+
+        $binary = $this->decodePng($validated['surveyor_signature']);
+        if ($binary === null) {
+            return back()
+                ->withErrors(['surveyor_signature' => 'Format tanda tangan petugas tidak valid atau area tanda tangan masih kosong.'])
+                ->withInput();
+        }
+
+        $this->ensureSurveyorSignatureColumnsExist();
+
+        $filename = 'surveyor-' . $survey->id . '-' . now()->format('YmdHis') . '-' . Str::random(6) . '.png';
+        $cloudinary = app(CloudinaryService::class);
+        $storedPath = $cloudinary->uploadBinary($binary, $filename, 'surveyor-signatures', 'image/png', self::DISK);
+
+        $oldPath = null;
+        DB::transaction(function () use ($survey, $storedPath, &$oldPath) {
+            $survey = Survey::whereKey($survey->id)->lockForUpdate()->firstOrFail();
+            $oldPath = $survey->surveyor_signature_path;
+
+            $survey->update([
+                'surveyor_signature_path' => $storedPath,
+                'surveyor_signed_at' => now(),
+            ]);
+
+            Activity::log(
+                $survey,
+                'ttd_surveyor',
+                $oldPath
+                    ? 'Petugas survei memperbarui tanda tangan digital pada Form Hasil Survei.'
+                    : 'Petugas survei membubuhkan tanda tangan digital pada Form Hasil Survei.',
+                $survey->status,
+                $survey->status,
+                ['surveyor_signature_path' => [$oldPath, $storedPath]]
+            );
+        });
+
+        if ($oldPath && $oldPath !== $storedPath) {
+            $cloudinary->delete($oldPath, self::DISK);
+        }
+
+        return back()->with('success', 'Tanda tangan petugas survei berhasil disimpan dan akan muncul di PDF Hasil Survei.');
+    }
+
+    /** Menghapus tanda tangan digital Petugas Survei agar dapat ditandatangani ulang sebelum survei selesai. */
+    public function destroySurveyorSignature(Survey $survey): RedirectResponse
+    {
+        $this->authorizeOfficer($survey);
+
+        if ($survey->status === Survey::STATUS_DONE) {
+            return back()->with('error', 'Survei sudah selesai sehingga tanda tangan petugas tidak dapat dihapus.');
+        }
+
+        $this->ensureSurveyorSignatureColumnsExist();
+
+        $oldPath = null;
+        DB::transaction(function () use ($survey, &$oldPath) {
+            $survey = Survey::whereKey($survey->id)->lockForUpdate()->firstOrFail();
+            $oldPath = $survey->surveyor_signature_path;
+
+            if ($oldPath) {
+                $survey->update([
+                    'surveyor_signature_path' => null,
+                    'surveyor_signed_at' => null,
+                ]);
+
+                Activity::log(
+                    $survey,
+                    'hapus_ttd_surveyor',
+                    'Petugas survei menghapus tanda tangan digital pada Form Hasil Survei.',
+                    $survey->status,
+                    $survey->status,
+                    ['surveyor_signature_path' => [$oldPath, null]]
+                );
+            }
+        });
+
+        if ($oldPath) {
+            app(CloudinaryService::class)->delete($oldPath, self::DISK);
+        }
+
+        return back()->with('success', 'Tanda tangan petugas survei dihapus. Silakan bubuhkan kembali jika diperlukan.');
+    }
+
     public function signature(Survey $survey): Response
     {
         $this->authorizeView($survey);
 
         return app(CloudinaryService::class)->serveResponse($survey->signature_path, self::DISK, null, true, [
+            'Content-Type' => 'image/png',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    public function surveyorSignature(Survey $survey): Response
+    {
+        $this->authorizeView($survey);
+        abort_unless($survey->hasSurveyorSignature(), 404);
+
+        return app(CloudinaryService::class)->serveResponse($survey->surveyor_signature_path, self::DISK, null, true, [
             'Content-Type' => 'image/png',
             'Cache-Control' => 'private, no-store',
         ]);
@@ -917,6 +1025,10 @@ class SurveyController extends Controller
             ? $cloudinary->getPdfImageDataUri($survey->signature_path, self::DISK, true)
             : null;
 
+        $surveyorSignature = ! empty($survey->surveyor_signature_path)
+            ? $cloudinary->getPdfImageDataUri($survey->surveyor_signature_path, self::DISK, true)
+            : null;
+
         $photos = $survey->photos->take(6)->map(function ($photo) use ($cloudinary) {
             $src = $cloudinary->getPdfImageDataUri($photo->file_path, self::DISK);
             if ($src === null) {
@@ -932,7 +1044,7 @@ class SurveyController extends Controller
         return $this->pdf(
             $request,
             'surveys.pdf.result',
-            compact('survey', 'signature', 'photos', 'logoDataUri'),
+            compact('survey', 'signature', 'surveyorSignature', 'photos', 'logoDataUri'),
             'Survey-Form-' . str_replace('/', '-', ($survey->sps_number ?: (string) $survey->id)),
             'landscape'
         );
@@ -945,6 +1057,9 @@ class SurveyController extends Controller
         $files = $survey->photos()->pluck('file_path')->all();
         if ($survey->signature_path) {
             $files[] = $survey->signature_path;
+        }
+        if ($survey->surveyor_signature_path) {
+            $files[] = $survey->surveyor_signature_path;
         }
         if ($survey->director_signature_path) {
             $files[] = $survey->director_signature_path;
@@ -1124,6 +1239,20 @@ class SurveyController extends Controller
                 }
                 if (! Schema::hasColumn('surveys', 'director_signed_at')) {
                     $table->timestamp('director_signed_at')->nullable()->after('director_signature_path');
+                }
+            });
+        }
+    }
+
+    private function ensureSurveyorSignatureColumnsExist(): void
+    {
+        if (! Schema::hasColumn('surveys', 'surveyor_signature_path') || ! Schema::hasColumn('surveys', 'surveyor_signed_at')) {
+            Schema::table('surveys', function (Blueprint $table) {
+                if (! Schema::hasColumn('surveys', 'surveyor_signature_path')) {
+                    $table->string('surveyor_signature_path')->nullable()->after('signed_at');
+                }
+                if (! Schema::hasColumn('surveys', 'surveyor_signed_at')) {
+                    $table->timestamp('surveyor_signed_at')->nullable()->after('surveyor_signature_path');
                 }
             });
         }

@@ -52,6 +52,8 @@ class SurveyActivityLogger
             'foto_diunggah' => 'Foto Lokasi Diunggah',
             'foto_dihapus' => 'Foto Lokasi Dihapus',
             'ditandatangani' => 'Tanda Tangan Pelanggan',
+            'ttd_surveyor' => 'Tanda Tangan Petugas Survei',
+            'hapus_ttd_surveyor' => 'Tanda Tangan Petugas Dihapus',
             'selesai' => 'Survei Selesai Dikirim',
             'koreksi_dibuka' => 'Koreksi Hasil Dibuka',
         ][$action] ?? ucwords(str_replace('_', ' ', $action));
