@@ -218,13 +218,13 @@
 
         .form-label { display: block; font-size: 0.8125rem; font-weight: 600; color: #334155; margin-bottom: 6px; }
         .form-input,
-        .page-content input[type="text"],
-        .page-content input[type="email"],
-        .page-content input[type="number"],
-        .page-content input[type="date"],
-        .page-content input[type="datetime-local"],
-        .page-content select,
-        .page-content textarea {
+        :where(.page-content) input[type="text"],
+        :where(.page-content) input[type="email"],
+        :where(.page-content) input[type="number"],
+        :where(.page-content) input[type="date"],
+        :where(.page-content) input[type="datetime-local"],
+        :where(.page-content) select,
+        :where(.page-content) textarea {
             width: 100%; padding: 9px 13px;
             border: 1px solid #cbd5e1; border-radius: 10px;
             font-size: 0.875rem; color: #0f172a;
@@ -233,29 +233,29 @@
             box-shadow: 0 1px 2px rgba(15,23,42,0.03);
         }
         .form-input:focus,
-        .page-content input:focus,
-        .page-content select:focus,
-        .page-content textarea:focus {
+        :where(.page-content) input:focus,
+        :where(.page-content) select:focus,
+        :where(.page-content) textarea:focus {
             outline: none; border-color: #2563eb;
             box-shadow: 0 0 0 3px rgba(37,99,235,0.14); background: white;
         }
         .form-input[readonly], .form-input[disabled] { background: #f1f5f9; color: #64748b; cursor: not-allowed; }
         .form-error { font-size: 0.75rem; color: #dc2626; margin-top: 4px; }
 
-        .data-table, .page-content table { width: 100%; border-collapse: separate; border-spacing: 0; }
-        .data-table th, .page-content table thead th {
+        .data-table, :where(.page-content table) { width: 100%; border-collapse: separate; border-spacing: 0; }
+        .data-table th, :where(.page-content table) thead th {
             padding: 13px 16px; font-size: 0.7rem;
             font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
             color: #475569; background: #f8fafc; border-bottom: 1px solid #e2e8f0;
             white-space: nowrap;
         }
-        .data-table td, .page-content table tbody td {
+        .data-table td, :where(.page-content table) tbody td {
             padding: 14px 16px; font-size: 0.85rem; color: #1e293b;
             border-bottom: 1px solid #f1f5f9; vertical-align: middle;
             transition: background 0.12s ease;
         }
-        .data-table tr:last-child td, .page-content table tbody tr:last-child td { border-bottom: none; }
-        .data-table tbody tr:hover td, .page-content table tbody tr:hover td { background: #f8fbff; }
+        .data-table tr:last-child td, :where(.page-content table) tbody tr:last-child td { border-bottom: none; }
+        .data-table tbody tr:hover td, :where(.page-content table) tbody tr:hover td { background: #f8fbff; }
         .data-table-empty { padding: 56px 24px; text-align: center; color: #94a3b8; font-size: 0.875rem; }
 
         .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
