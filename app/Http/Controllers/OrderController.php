@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\Survey;
 use App\Models\User;
+use App\Services\CloudinaryService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -196,13 +197,7 @@ class OrderController extends Controller
 
         $order->load(['client', 'survey.assignedUser', 'survey.approver', 'project.projectItems.item', 'project.rating']);
 
-        $logoDataUri = null;
-        if (extension_loaded('gd')) {
-            $logoSmg = public_path('images/logo-smg.jpg');
-            if (is_file($logoSmg)) {
-                $logoDataUri = 'data:image/jpeg;base64,' . base64_encode(file_get_contents($logoSmg));
-            }
-        }
+        $logoDataUri = CloudinaryService::localFileToPdfDataUri(public_path('images/logo-smg.jpg'));
 
         $invoiceNumber = 'INV/' . $order->order_number;
         $filename = Str::slug('invoice-' . $order->order_number) . '.pdf';

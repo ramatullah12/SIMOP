@@ -885,27 +885,13 @@ class SurveyController extends Controller
             : null;
 
         $cloudinary = app(CloudinaryService::class);
-        $hasGd = extension_loaded('gd');
 
-        $logoDataUri = null;
-        if ($hasGd) {
-            $logoJpg = public_path('images/logo-mediasolution.jpg');
-            $logoPng = public_path('images/logo-mediasolution.png');
-            if (is_file($logoJpg)) {
-                $logoDataUri = 'data:image/jpeg;base64,' . base64_encode(file_get_contents($logoJpg));
-            } elseif (is_file($logoPng)) {
-                $logoDataUri = 'data:image/png;base64,' . base64_encode(file_get_contents($logoPng));
-            }
-        }
+        $logoDataUri = CloudinaryService::localFileToPdfDataUri(public_path('images/logo-mediasolution.jpg'))
+            ?? CloudinaryService::localFileToPdfDataUri(public_path('images/logo-mediasolution.png'));
 
-        $directorSignature = null;
-        if ($hasGd && $survey->hasDirectorSignature()) {
-            $sigBytes = $cloudinary->getBytes($survey->director_signature_path, self::DISK);
-            if ($sigBytes !== null) {
-                $mime = $cloudinary->getMimeType($survey->director_signature_path, self::DISK, 'image/png');
-                $directorSignature = 'data:' . $mime . ';base64,' . base64_encode($sigBytes);
-            }
-        }
+        $directorSignature = ! empty($survey->director_signature_path)
+            ? $cloudinary->getPdfImageDataUri($survey->director_signature_path, self::DISK)
+            : null;
 
         return $this->pdf(
             $request,
@@ -922,39 +908,26 @@ class SurveyController extends Controller
 
         $survey->load(['order.client', 'assignedUser', 'approver', 'requester', 'photos']);
 
-        $hasGd = extension_loaded('gd');
-
-        $logoDataUri = null;
-        if ($hasGd) {
-            $logoForm = public_path('images/logo-mediasolution-form.jpg');
-            $logoFallback = public_path('images/logo-mediasolution.jpg');
-            if (is_file($logoForm)) {
-                $logoDataUri = 'data:image/jpeg;base64,' . base64_encode(file_get_contents($logoForm));
-            } elseif (is_file($logoFallback)) {
-                $logoDataUri = 'data:image/jpeg;base64,' . base64_encode(file_get_contents($logoFallback));
-            }
-        }
-
         $cloudinary = app(CloudinaryService::class);
-        $sigBytes = $hasGd ? $cloudinary->getBytes($survey->signature_path, self::DISK) : null;
-        $signature = $sigBytes !== null
-            ? 'data:image/png;base64,' . base64_encode($sigBytes)
+
+        $logoDataUri = CloudinaryService::localFileToPdfDataUri(public_path('images/logo-mediasolution-form.jpg'))
+            ?? CloudinaryService::localFileToPdfDataUri(public_path('images/logo-mediasolution.jpg'));
+
+        $signature = ! empty($survey->signature_path)
+            ? $cloudinary->getPdfImageDataUri($survey->signature_path, self::DISK)
             : null;
 
-        $photos = $hasGd
-            ? $survey->photos->take(6)->map(function ($photo) use ($cloudinary) {
-                $bytes = $cloudinary->getBytes($photo->file_path, self::DISK);
-                if ($bytes === null) {
-                    return null;
-                }
-                $mime = $cloudinary->getMimeType($photo->file_path, self::DISK, 'image/jpeg');
+        $photos = $survey->photos->take(6)->map(function ($photo) use ($cloudinary) {
+            $src = $cloudinary->getPdfImageDataUri($photo->file_path, self::DISK);
+            if ($src === null) {
+                return null;
+            }
 
-                return [
-                    'src' => 'data:' . $mime . ';base64,' . base64_encode($bytes),
-                    'caption' => $photo->caption ?: $photo->file_name,
-                ];
-            })->filter()->values()
-            : collect();
+            return [
+                'src' => $src,
+                'caption' => $photo->caption ?: $photo->file_name,
+            ];
+        })->filter()->values();
 
         return $this->pdf(
             $request,

@@ -179,6 +179,121 @@ class CloudinaryService
             : null;
     }
 
+    /**
+     * Ambil Data URI gambar yang aman dirender Dompdf, baik saat ekstensi GD aktif
+     * maupun pada environment tanpa GD (seperti Vercel php runtime) dengan transformasi JPEG Cloudinary.
+     */
+    public function getPdfImageDataUri(?string $path, string $localDisk = 'local'): ?string
+    {
+        if (! $path) {
+            return null;
+        }
+
+        $hasGd = extension_loaded('gd');
+        $bytes = null;
+
+        if (self::isRemoteUrl($path)) {
+            $fetchUrl = (! $hasGd) ? $this->cloudinaryJpegUrl($path) : $path;
+
+            try {
+                $response = Http::timeout(15)->get($fetchUrl);
+                if ($response->successful()) {
+                    $bytes = $response->body();
+                } elseif ($fetchUrl !== $path) {
+                    $fallback = Http::timeout(15)->get($path);
+                    if ($fallback->successful()) {
+                        $bytes = $fallback->body();
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Failed to fetch remote media bytes for PDF', ['url' => $fetchUrl, 'error' => $e->getMessage()]);
+            }
+        } elseif (Storage::disk($localDisk)->exists($path)) {
+            $bytes = Storage::disk($localDisk)->get($path);
+        }
+
+        if ($bytes === null || $bytes === '') {
+            return null;
+        }
+
+        return self::bytesToPdfDataUri($bytes, $this->getMimeType($path, $localDisk, 'image/jpeg'));
+    }
+
+    /**
+     * Ubah berkas gambar lokal (misal public/images/...) menjadi Data URI yang kompatibel dengan Dompdf.
+     */
+    public static function localFileToPdfDataUri(?string $absolutePath): ?string
+    {
+        if (! $absolutePath || ! is_file($absolutePath)) {
+            return null;
+        }
+
+        $bytes = @file_get_contents($absolutePath);
+        if ($bytes === false || $bytes === '') {
+            return null;
+        }
+
+        $ext = strtolower((string) pathinfo($absolutePath, PATHINFO_EXTENSION));
+        $fallbackMime = match ($ext) {
+            'png' => 'image/png',
+            'svg' => 'image/svg+xml',
+            'webp' => 'image/webp',
+            'gif' => 'image/gif',
+            default => 'image/jpeg',
+        };
+
+        return self::bytesToPdfDataUri($bytes, $fallbackMime);
+    }
+
+    public static function bytesToPdfDataUri(string $bytes, string $fallbackMime = 'image/jpeg'): ?string
+    {
+        $mime = self::detectImageMime($bytes) ?? $fallbackMime;
+        $hasGd = extension_loaded('gd');
+
+        // Dompdf dapat merender JPEG dan SVG secara native tanpa ekstensi PHP GD.
+        if (! $hasGd && ! in_array($mime, ['image/jpeg', 'image/svg+xml'], true)) {
+            return null;
+        }
+
+        return 'data:' . $mime . ';base64,' . base64_encode($bytes);
+    }
+
+    private static function detectImageMime(string $bytes): ?string
+    {
+        if (str_starts_with($bytes, "\xFF\xD8\xFF")) {
+            return 'image/jpeg';
+        }
+        if (str_starts_with($bytes, "\x89PNG\r\n\x1a\n")) {
+            return 'image/png';
+        }
+        if (str_starts_with($bytes, 'GIF87a') || str_starts_with($bytes, 'GIF89a')) {
+            return 'image/gif';
+        }
+        if (strlen($bytes) >= 12 && substr($bytes, 0, 4) === 'RIFF' && substr($bytes, 8, 4) === 'WEBP') {
+            return 'image/webp';
+        }
+        if (str_contains(ltrim(substr($bytes, 0, 512)), '<svg')) {
+            return 'image/svg+xml';
+        }
+
+        return null;
+    }
+
+    private function cloudinaryJpegUrl(string $url): string
+    {
+        if (! str_contains($url, 'res.cloudinary.com') || ! str_contains($url, '/image/upload/')) {
+            return $url;
+        }
+
+        // Ubah PNG transparan menjadi JPEG berlatar putih on-the-fly agar Dompdf tanpa GD tetap bisa merender.
+        return preg_replace(
+            '#(/image/upload/)(?!b_white,f_jpg)#',
+            '$1b_white,f_jpg,q_95/',
+            $url,
+            1
+        ) ?: $url;
+    }
+
     public function getMimeType(?string $path, string $localDisk = 'local', string $default = 'image/jpeg'): string
     {
         if (! $path) {

@@ -901,6 +901,11 @@
                     hasDrawn = true;
                 }
 
+                function syncSignatureInput() {
+                    if (!sigInput) return;
+                    sigInput.value = hasDrawn ? canvas.toDataURL('image/png') : '';
+                }
+
                 function stopDraw(e) {
                     if (!isDrawing) return;
                     if (activePointerId !== null && e && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
@@ -910,6 +915,7 @@
                         try { canvas.releasePointerCapture(activePointerId); } catch (_) {}
                         activePointerId = null;
                     }
+                    syncSignatureInput();
                 }
 
                 resizeCanvas();
